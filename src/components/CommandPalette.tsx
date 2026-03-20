@@ -1,14 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@/lib/router";
-import { useQuery } from "@tanstack/react-query";
-import { useCompany } from "../context/CompanyContext";
-import { useDialog } from "../context/DialogContext";
 import { useSidebar } from "../context/SidebarContext";
-import { issuesApi } from "../api/issues";
-import { agentsApi } from "../api/agents";
-import { projectsApi } from "../api/projects";
-import { queryKeys } from "../lib/queryKeys";
+import { usePanel } from "../context/PanelContext";
+import { useTheme } from "../context/ThemeContext";
 import {
   CommandDialog,
   CommandEmpty,
@@ -19,29 +14,25 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import {
-  CircleDot,
-  Bot,
-  Hexagon,
-  Target,
   LayoutDashboard,
-  Inbox,
-  DollarSign,
-  History,
-  SquarePen,
-  Plus,
+  BarChart3,
+  FolderKanban,
+  CheckSquare,
+  Users,
+  Settings,
+  Sun,
+  Moon,
+  PanelLeftClose,
+  PanelRightClose,
 } from "lucide-react";
-import { Identity } from "./Identity";
-import { agentUrl, projectUrl } from "../lib/utils";
 
 export function CommandPalette() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const navigate = useNavigate();
-  const { selectedCompanyId } = useCompany();
-  const { openNewIssue, openNewAgent } = useDialog();
-  const { isMobile, setSidebarOpen } = useSidebar();
-  const searchQuery = query.trim();
+  const { isMobile, setSidebarOpen, toggleSidebar } = useSidebar();
+  const { togglePanelVisible } = usePanel();
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -55,186 +46,75 @@ export function CommandPalette() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isMobile, setSidebarOpen]);
 
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
-
-  const { data: issues = [] } = useQuery({
-    queryKey: queryKeys.issues.list(selectedCompanyId!),
-    queryFn: () => issuesApi.list(selectedCompanyId!),
-    enabled: !!selectedCompanyId && open,
-  });
-
-  const { data: searchedIssues = [] } = useQuery({
-    queryKey: queryKeys.issues.search(selectedCompanyId!, searchQuery),
-    queryFn: () => issuesApi.list(selectedCompanyId!, { q: searchQuery }),
-    enabled: !!selectedCompanyId && open && searchQuery.length > 0,
-  });
-
-  const { data: agents = [] } = useQuery({
-    queryKey: queryKeys.agents.list(selectedCompanyId!),
-    queryFn: () => agentsApi.list(selectedCompanyId!),
-    enabled: !!selectedCompanyId && open,
-  });
-
-  const { data: allProjects = [] } = useQuery({
-    queryKey: queryKeys.projects.list(selectedCompanyId!),
-    queryFn: () => projectsApi.list(selectedCompanyId!),
-    enabled: !!selectedCompanyId && open,
-  });
-  const projects = useMemo(
-    () => allProjects.filter((p) => !p.archivedAt),
-    [allProjects],
-  );
-
   function go(path: string) {
     setOpen(false);
     navigate(path);
   }
 
-  const agentName = (id: string | null) => {
-    if (!id) return null;
-    return agents.find((a) => a.id === id)?.name ?? null;
-  };
-
-  const visibleIssues = useMemo(
-    () => (searchQuery.length > 0 ? searchedIssues : issues),
-    [issues, searchedIssues, searchQuery],
-  );
+  function action(fn: () => void) {
+    setOpen(false);
+    fn();
+  }
 
   return (
-    <CommandDialog open={open} onOpenChange={(v) => {
+    <CommandDialog
+      open={open}
+      onOpenChange={(v) => {
         setOpen(v);
         if (v && isMobile) setSidebarOpen(false);
-      }}>
-      <CommandInput
-        placeholder={t("commandPalette.searchPlaceholder")}
-        value={query}
-        onValueChange={setQuery}
-      />
+      }}
+    >
+      <CommandInput placeholder={t("commandPalette.searchPlaceholder")} />
       <CommandList>
         <CommandEmpty>{t("common.noResults")}</CommandEmpty>
 
-        <CommandGroup heading={t("commandPalette.actions")}>
-          <CommandItem
-            onSelect={() => {
-              setOpen(false);
-              openNewIssue();
-            }}
-          >
-            <SquarePen className="mr-2 h-4 w-4" />
-            {t("commandPalette.createNewIssue")}
-            <span className="ml-auto text-xs text-muted-foreground">C</span>
+        <CommandGroup heading={t("commandPalette.navigation")}>
+          <CommandItem onSelect={() => go("/dashboard")}>
+            <LayoutDashboard className="mr-2 h-4 w-4" />
+            {t("sidebar.dashboard")}
           </CommandItem>
-          <CommandItem
-            onSelect={() => {
-              setOpen(false);
-              openNewAgent();
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t("commandPalette.createNewAgent")}
+          <CommandItem onSelect={() => go("/analytics")}>
+            <BarChart3 className="mr-2 h-4 w-4" />
+            {t("sidebar.analytics")}
           </CommandItem>
           <CommandItem onSelect={() => go("/projects")}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("commandPalette.createNewProject")}
+            <FolderKanban className="mr-2 h-4 w-4" />
+            {t("sidebar.projects")}
+          </CommandItem>
+          <CommandItem onSelect={() => go("/tasks")}>
+            <CheckSquare className="mr-2 h-4 w-4" />
+            {t("sidebar.tasks")}
+          </CommandItem>
+          <CommandItem onSelect={() => go("/users")}>
+            <Users className="mr-2 h-4 w-4" />
+            {t("sidebar.users")}
+          </CommandItem>
+          <CommandItem onSelect={() => go("/settings")}>
+            <Settings className="mr-2 h-4 w-4" />
+            {t("sidebar.settings")}
           </CommandItem>
         </CommandGroup>
 
         <CommandSeparator />
 
-        <CommandGroup heading={t("commandPalette.pages")}>
-          <CommandItem onSelect={() => go("/dashboard")}>
-            <LayoutDashboard className="mr-2 h-4 w-4" />
-            {t("sidebar.dashboard")}
+        <CommandGroup heading={t("commandPalette.actions")}>
+          <CommandItem onSelect={() => action(toggleTheme)}>
+            {theme === "dark" ? (
+              <Sun className="mr-2 h-4 w-4" />
+            ) : (
+              <Moon className="mr-2 h-4 w-4" />
+            )}
+            {t("commandPalette.toggleTheme")}
           </CommandItem>
-          <CommandItem onSelect={() => go("/inbox")}>
-            <Inbox className="mr-2 h-4 w-4" />
-            {t("sidebar.inbox")}
+          <CommandItem onSelect={() => action(toggleSidebar)}>
+            <PanelLeftClose className="mr-2 h-4 w-4" />
+            {t("commandPalette.toggleSidebar")}
           </CommandItem>
-          <CommandItem onSelect={() => go("/issues")}>
-            <CircleDot className="mr-2 h-4 w-4" />
-            {t("sidebar.issues")}
-          </CommandItem>
-          <CommandItem onSelect={() => go("/projects")}>
-            <Hexagon className="mr-2 h-4 w-4" />
-            {t("projects.breadcrumb")}
-          </CommandItem>
-          <CommandItem onSelect={() => go("/goals")}>
-            <Target className="mr-2 h-4 w-4" />
-            {t("sidebar.goals")}
-          </CommandItem>
-          <CommandItem onSelect={() => go("/agents")}>
-            <Bot className="mr-2 h-4 w-4" />
-            {t("agents.breadcrumb")}
-          </CommandItem>
-          <CommandItem onSelect={() => go("/costs")}>
-            <DollarSign className="mr-2 h-4 w-4" />
-            {t("sidebar.costs")}
-          </CommandItem>
-          <CommandItem onSelect={() => go("/activity")}>
-            <History className="mr-2 h-4 w-4" />
-            {t("sidebar.activity")}
+          <CommandItem onSelect={() => action(togglePanelVisible)}>
+            <PanelRightClose className="mr-2 h-4 w-4" />
+            {t("commandPalette.togglePanel")}
           </CommandItem>
         </CommandGroup>
-
-        {visibleIssues.length > 0 && (
-          <>
-            <CommandSeparator />
-            <CommandGroup heading={t("sidebar.issues")}>
-              {visibleIssues.slice(0, 10).map((issue) => (
-                <CommandItem
-                  key={issue.id}
-                  value={
-                    searchQuery.length > 0
-                      ? `${searchQuery} ${issue.identifier ?? ""} ${issue.title}`
-                      : undefined
-                  }
-                  onSelect={() => go(`/issues/${issue.identifier ?? issue.id}`)}
-                >
-                  <CircleDot className="mr-2 h-4 w-4" />
-                  <span className="text-muted-foreground mr-2 font-mono text-xs">
-                    {issue.identifier ?? issue.id.slice(0, 8)}
-                  </span>
-                  <span className="flex-1 truncate">{issue.title}</span>
-                  {issue.assigneeAgentId && (() => {
-                    const name = agentName(issue.assigneeAgentId);
-                    return name ? <Identity name={name} size="sm" className="ml-2 hidden sm:inline-flex" /> : null;
-                  })()}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </>
-        )}
-
-        {agents.length > 0 && (
-          <>
-            <CommandSeparator />
-            <CommandGroup heading={t("agents.breadcrumb")}>
-              {agents.slice(0, 10).map((agent) => (
-                <CommandItem key={agent.id} onSelect={() => go(agentUrl(agent))}>
-                  <Bot className="mr-2 h-4 w-4" />
-                  {agent.name}
-                  <span className="text-xs text-muted-foreground ml-2">{agent.role}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </>
-        )}
-
-        {projects.length > 0 && (
-          <>
-            <CommandSeparator />
-            <CommandGroup heading={t("projects.breadcrumb")}>
-              {projects.slice(0, 10).map((project) => (
-                <CommandItem key={project.id} onSelect={() => go(projectUrl(project))}>
-                  <Hexagon className="mr-2 h-4 w-4" />
-                  {project.name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </>
-        )}
       </CommandList>
     </CommandDialog>
   );
